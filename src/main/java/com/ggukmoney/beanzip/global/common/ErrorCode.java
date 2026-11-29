@@ -34,6 +34,7 @@ public enum ErrorCode {
     AUTH_INVALID_ISSUER("AUTH_INVALID_ISSUER", "인증 토큰 발급자가 올바르지 않습니다.", HttpStatus.UNAUTHORIZED),
     AUTH_INVALID_CLAIM("AUTH_INVALID_CLAIM", "인증 토큰 정보가 올바르지 않습니다.", HttpStatus.UNAUTHORIZED),
     AUTH_REDIS_UNAVAILABLE("AUTH_REDIS_UNAVAILABLE", "인증 세션 저장소를 사용할 수 없습니다.", HttpStatus.SERVICE_UNAVAILABLE),
+    AUTH_ALPHA_TEST_LOGIN_FAILED("AUTH_ALPHA_TEST_LOGIN_FAILED", "테스트 계정 ID 또는 비밀번호가 올바르지 않습니다.", HttpStatus.UNAUTHORIZED),
 
     JWT_CREATE_FAILED("JWT_CREATE_FAILED", "인증 토큰 생성에 실패했습니다.", HttpStatus.INTERNAL_SERVER_ERROR),
     JWT_SIGN_FAILED("JWT_SIGN_FAILED", "인증 토큰 서명에 실패했습니다.", HttpStatus.INTERNAL_SERVER_ERROR),
