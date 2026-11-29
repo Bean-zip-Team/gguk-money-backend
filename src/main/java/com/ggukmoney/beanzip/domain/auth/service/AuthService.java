@@ -100,13 +100,24 @@ public class AuthService {
         );
         TossAuthClient.TossLoginMe loginMe = tossAuthClient.loginMe(requireText(tossToken.accessToken(), "TOSS_ACCESS_TOKEN_MISSING"));
         String userKey = requireText(loginMe.userKey(), "TOSS_USER_KEY_MISSING");
+        return completeLogin(userKey, loginMe.nickname(), loginMe.profileImageUrl(), loginMe.agreedTerms(), request);
+    }
 
+    /**
+     * Toss 가 확인해 준 사용자 키로 가입 또는 로그인하고, 초대를 연결한 뒤 토큰을 발급한다.
+     *
+     * <p>알파 테스트 로그인({@link AlphaTestLoginService})도 Toss 호출만 건너뛰고 이 경로를 그대로 탄다.
+     * 그래야 신규 가입·온보딩 보상·초대 처리가 실제 로그인과 똑같이 검증된다.
+     */
+    AuthTokenResponse completeLogin(
+            String userKey, String nickname, String profileImageUrl, List<String> agreedTerms, TossLoginRequest request
+    ) {
         AuthLoginTransactionService.LoginTransactionResult result = authLoginTransactionService.loginWithTossUser(
                 userKey,
-                loginMe.nickname(),
-                loginMe.profileImageUrl(),
+                nickname,
+                profileImageUrl,
                 request.onboardingAttemptId(),
-                loginMe.agreedTerms(),
+                agreedTerms,
                 request.signupReferrer()
         );
 
