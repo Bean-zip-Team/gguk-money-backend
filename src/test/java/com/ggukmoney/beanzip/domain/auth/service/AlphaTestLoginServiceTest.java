@@ -1,32 +1,28 @@
 package com.ggukmoney.beanzip.domain.auth.service;
 
 import com.ggukmoney.beanzip.domain.auth.controller.AlphaTestLoginController;
-import com.ggukmoney.beanzip.domain.auth.dto.request.AlphaTestLoginRequest;
-import com.ggukmoney.beanzip.domain.auth.dto.request.TossLoginRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.util.List;
-import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 class AlphaTestLoginServiceTest {
 
+    /** 어드민과 같은 방식(Node crypto.pbkdf2Sync('비번-pw1', 'alpha-test-salt!', 1000, 32, 'sha256'))으로 만든 값이다. */
+    private static final String NODE_HASH =
+            "pbkdf2_sha256$1000$YWxwaGEtdGVzdC1zYWx0IQ==$S+W3UoX79nhm/xWIdYMde02A4cy6Euus8ykUb0meV7A=";
+
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withBean(AuthService.class, () -> mock(AuthService.class))
+            .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
             .withUserConfiguration(AlphaTestLoginService.class, AlphaTestLoginController.class);
 
     @Test
     void productionProfileDoesNotRegisterTestLoginEvenWhenEnabled() {
         contextRunner
-                .withPropertyValues("app.auth.alpha-test-login.enabled=true", "app.auth.alpha-test-login.password=pw")
+                .withPropertyValues("app.auth.alpha-test-login.enabled=true")
                 .run(context -> {
                     assertThat(context).doesNotHaveBean(AlphaTestLoginService.class);
                     assertThat(context).doesNotHaveBean(AlphaTestLoginController.class);
@@ -36,11 +32,10 @@ class AlphaTestLoginServiceTest {
     @Test
     void alphaProfileRegistersTestLoginOnlyWhenEnabled() {
         contextRunner
-                .withPropertyValues("spring.profiles.active=alpha", "app.auth.alpha-test-login.password=pw")
+                .withPropertyValues("spring.profiles.active=alpha")
                 .run(context -> assertThat(context).doesNotHaveBean(AlphaTestLoginController.class));
         contextRunner
-                .withPropertyValues("spring.profiles.active=alpha", "app.auth.alpha-test-login.enabled=true",
-                        "app.auth.alpha-test-login.password=pw")
+                .withPropertyValues("spring.profiles.active=alpha", "app.auth.alpha-test-login.enabled=true")
                 .run(context -> {
                     assertThat(context).hasSingleBean(AlphaTestLoginService.class);
                     assertThat(context).hasSingleBean(AlphaTestLoginController.class);
@@ -48,34 +43,15 @@ class AlphaTestLoginServiceTest {
     }
 
     @Test
-    void enabledWithoutPasswordFailsAtStartup() {
-        contextRunner
-                .withPropertyValues("spring.profiles.active=alpha", "app.auth.alpha-test-login.enabled=true")
-                .run(context -> assertThat(context).hasFailed());
+    void verifiesTheHashTheAdminMakesWithNode() {
+        assertThat(AlphaTestLoginService.matches("비번-pw1", NODE_HASH)).isTrue();
+        assertThat(AlphaTestLoginService.matches("비번-pw2", NODE_HASH)).isFalse();
     }
 
     @Test
-    void wrongPasswordIsRejectedBeforeAnyLogin() {
-        AuthService authService = mock(AuthService.class);
-        AlphaTestLoginService service = new AlphaTestLoginService(authService, "pw");
-
-        assertThatThrownBy(() -> service.login(new AlphaTestLoginRequest("test01", "wrong", null, null, null, null)))
-                .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
-                    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-                    assertThat(exception.getReason()).isEqualTo("AUTH_ALPHA_TEST_LOGIN_FAILED");
-                });
-        verifyNoInteractions(authService);
-    }
-
-    @Test
-    void loginTakesTheTossLoginPathWithAPrefixedKeyAndKeepsInviteFields() {
-        AuthService authService = mock(AuthService.class);
-        AlphaTestLoginService service = new AlphaTestLoginService(authService, "pw");
-        UUID attemptId = UUID.randomUUID();
-
-        service.login(new AlphaTestLoginRequest("test02", "pw", attemptId, "search", "K7P2QX9A", "visit-1"));
-
-        verify(authService).completeLogin("alpha-test:test02", "test02", null, List.of(),
-                new TossLoginRequest(null, null, attemptId, "search", "K7P2QX9A", "visit-1"));
+    void malformedHashNeverMatches() {
+        assertThat(AlphaTestLoginService.matches("x", "plain-text")).isFalse();
+        assertThat(AlphaTestLoginService.matches("x", "pbkdf2_sha256$abc$AA==$AA==")).isFalse();
+        assertThat(AlphaTestLoginService.matches("x", "bcrypt$1000$AA==$AA==")).isFalse();
     }
 }

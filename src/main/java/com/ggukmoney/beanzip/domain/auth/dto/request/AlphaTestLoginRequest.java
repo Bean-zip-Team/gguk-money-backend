@@ -2,20 +2,20 @@ package com.ggukmoney.beanzip.domain.auth.dto.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.UUID;
 
 @Schema(description = "알파 테스트 계정 로그인 요청이에요. `loginId`와 `password` 외에는 Toss 로그인 요청과 같아요.")
 public record AlphaTestLoginRequest(
-        @Schema(description = "테스트 계정 ID예요. `test01`부터 `test99`까지 쓸 수 있어요. 처음 쓰는 ID면 새로 가입하고, 이미 쓴 ID면 그 계정으로 로그인해요.", example = "test01")
+        @Schema(description = "알파 어드민에서 테스트 유저를 만들 때 정한 로그인 ID예요. 대소문자를 구분하지 않아요.", example = "test01")
         @NotBlank(message = "loginId가 필요합니다.")
-        @Pattern(regexp = "test(0[1-9]|[1-9][0-9])", message = "loginId는 test01부터 test99까지만 쓸 수 있습니다.")
+        @Size(max = 30, message = "loginId는 30자 이하여야 합니다.")
         String loginId,
 
-        @Schema(description = "알파 서버 설정(`app.auth.alpha-test-login.password`)에 둔 테스트 로그인 비밀번호예요.", example = "password")
+        @Schema(description = "알파 어드민에서 테스트 유저를 만들 때 정한 비밀번호예요.", example = "password")
         @NotBlank(message = "password가 필요합니다.")
+        @Size(max = 72, message = "password는 72자 이하여야 합니다.")
         String password,
 
         @Schema(description = "온보딩 보상 시도 ID예요. 온보딩 보상을 받을 때만 보내요.", example = "11111111-1111-1111-1111-111111111111")
