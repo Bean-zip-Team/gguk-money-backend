@@ -254,10 +254,10 @@ class FriendCheerIntegrationTest extends FriendIntegrationTestSupport {
     }
 
     @Test
-    void receivedCheersPayThreeEachUpToThirtyOnTheDayTheyAreConfirmed() throws Exception {
+    void receivedCheersPayThreeEachUpToFifteenOnTheDayTheyAreConfirmed() throws Exception {
         UUID me = signUp("김민지");
         List<UUID> senders = new ArrayList<>();
-        for (int i = 0; i < 11; i++) {
+        for (int i = 0; i < 6; i++) {
             UUID friend = signUp("친구" + i);
             befriend(me, friend);
             cheer(friend, me).andExpect(status().isOk());
@@ -268,32 +268,32 @@ class FriendCheerIntegrationTest extends FriendIntegrationTestSupport {
 
         MvcResult unread = mockMvc.perform(get("/api/cheers/unread").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.cheers.length()").value(11))
+                .andExpect(jsonPath("$.data.cheers.length()").value(6))
                 // Oldest first.
                 .andExpect(jsonPath("$.data.cheers[0].from.userId").value(senders.get(0).toString()))
                 .andExpect(jsonPath("$.data.cheers[0].from.name").value("친구0"))
                 .andExpect(jsonPath("$.data.cheers[0].kind").value("DEFAULT"))
                 .andExpect(jsonPath("$.data.cheers[0].tapCountSnapshot").value(0))
                 .andExpect(jsonPath("$.data.cheers[0].createdAt").isNotEmpty())
-                .andExpect(jsonPath("$.data.cheers[10].from.userId").value(senders.get(10).toString()))
+                .andExpect(jsonPath("$.data.cheers[5].from.userId").value(senders.get(5).toString()))
                 .andReturn();
         List<String> cheerIds = JsonPath.read(unread.getResponse().getContentAsString(), "$.data.cheers[*].cheerId");
 
         ack(token, cheerIds)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.shardsGranted").value(30))
+                .andExpect(jsonPath("$.data.shardsGranted").value(15))
                 .andExpect(jsonPath("$.data.capped").value(true))
-                .andExpect(jsonPath("$.data.shardBalance").value(before + 30));
+                .andExpect(jsonPath("$.data.shardBalance").value(before + 15));
 
-        assertThat(shards(me)).isEqualTo(before + 30);
-        // Ten cheers paid three each, the eleventh is read but worth nothing, and that does not come back.
+        assertThat(shards(me)).isEqualTo(before + 15);
+        // Five cheers paid three each, the sixth is read but worth nothing, and that does not come back.
         assertThat(jdbcTemplate.queryForList(
                 "SELECT reward_shards FROM cheer WHERE to_user_id = ? AND read_at IS NOT NULL ORDER BY created_at, id",
                 Integer.class, me))
-                .containsExactly(3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0);
+                .containsExactly(3, 3, 3, 3, 3, 0);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM shard_ledger WHERE user_id = ? AND reason = 'CHEER_RECEIVED' AND delta = 3",
-                Long.class, me)).isEqualTo(10);
+                Long.class, me)).isEqualTo(5);
         ack(token, cheerIds)
                 .andExpect(jsonPath("$.data.shardsGranted").value(0))
                 .andExpect(jsonPath("$.data.capped").value(false));

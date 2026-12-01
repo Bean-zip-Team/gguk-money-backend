@@ -25,7 +25,7 @@ class FriendPolicyConfigTest {
         assertThat(config.inviteReward()).isEqualTo(10);
         assertThat(config.cheerDailyLimit()).isEqualTo(10);
         assertThat(config.cheerReceiveReward()).isEqualTo(3);
-        assertThat(config.cheerReceiveDailyCap()).isEqualTo(30);
+        assertThat(config.cheerReceiveDailyCap()).isEqualTo(15);
         assertThat(config.cheerSendFirstReward()).isEqualTo(1);
         assertThat(config.cheerClapThreshold()).isEqualTo(1000);
         assertThat(config.cheerGiftLapsedDays()).isEqualTo(3);
@@ -80,7 +80,7 @@ class FriendPolicyConfigTest {
         when(batchLoader.load(eq(FriendPolicyConfig.DEFAULT_VALUES.keySet()), any())).thenReturn(Map.of(
                 FriendPolicyConfig.KEY_INVITE_REWARD, "1000",
                 FriendPolicyConfig.KEY_CHEER_RECEIVE_REWARD, "300",
-                FriendPolicyConfig.KEY_CHEER_RECEIVE_DAILY_CAP, "300",
+                FriendPolicyConfig.KEY_CHEER_RECEIVE_DAILY_CAP, "150",
                 FriendPolicyConfig.KEY_CHEER_DAILY_LIMIT, "100"
         ));
 
@@ -90,7 +90,7 @@ class FriendPolicyConfigTest {
         assertThat(config.inviteReward()).isEqualTo(10);
         assertThat(config.cheerReceiveReward()).isEqualTo(3);
         // Exactly at the ceiling is accepted.
-        assertThat(config.cheerReceiveDailyCap()).isEqualTo(300);
+        assertThat(config.cheerReceiveDailyCap()).isEqualTo(150);
         assertThat(config.cheerDailyLimit()).isEqualTo(100);
     }
 

@@ -88,7 +88,7 @@ class AppConfigValueValidatorTest {
         // Shards and mission points lead to cash-out, so a mistyped 1000 must not go live within a minute.
         assertRejected("friends.invite.reward", "10", "1000");
         assertRejected("friends.cheer.receiveReward", "3", "31");
-        assertRejected("friends.cheer.receiveDailyCap", "30", "301");
+        assertRejected("friends.cheer.receiveDailyCap", "15", "151");
         assertRejected("friends.cheer.sendFirstReward", "1", "11");
         assertRejected("friends.cheer.dailyLimit", "10", "101");
         assertRejected("friends.invite.reward", "10", "-1");
