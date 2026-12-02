@@ -3,6 +3,7 @@ package com.ggukmoney.beanzip.domain.friend.service;
 import com.ggukmoney.beanzip.domain.friend.dto.response.FriendProfileResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteAcceptResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteAckResponse;
+import com.ggukmoney.beanzip.domain.friend.dto.response.InvitePreviewResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteSignupResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteSuccessListResponse;
 import com.ggukmoney.beanzip.domain.friend.entity.Friendship;
@@ -149,19 +150,37 @@ public class InviteService {
     }
 
     /**
+     * 이미 회원인 사람이 초대 링크로 들어왔을 때 확인 모달에 띄울 초대한 사람. 아무것도 바꾸지 않는다.
+     *
+     * <p>모달에 "○○님과 친구가 될까요?"를 쓰려면 아직 친구가 아니어도 이름을 보여 줘야 한다.
+     */
+    @Transactional(readOnly = true)
+    public InvitePreviewResponse preview(UUID userId, String inviteCode) {
+        AppUser inviter = requireInviter(userId, inviteCode);
+        return new InvitePreviewResponse(
+                new FriendProfileResponse(inviter.getId(), inviter.getNickname()),
+                friendships.areFriends(userId, inviter.getId()));
+    }
+
+    /**
      * 로그인된 회원이 초대 링크로 들어왔다. 보상 없이 친구만 맺는다.
      *
      * <p>앱은 성공하거나 아래 두 오류를 받으면 보관한 초대 코드를 지운다.
      */
     @Transactional
     public InviteAcceptResponse accept(UUID userId, String inviteCode) {
+        AppUser inviter = requireInviter(userId, inviteCode);
+        boolean connected = befriend(userId, inviter.getId());
+        return new InviteAcceptResponse(new FriendProfileResponse(inviter.getId(), inviter.getNickname()), !connected);
+    }
+
+    private AppUser requireInviter(UUID userId, String inviteCode) {
         AppUser inviter = inviteCodes.findInviter(inviteCode)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "INVITE_CODE_NOT_FOUND"));
         if (inviter.getId().equals(userId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVITE_SELF");
         }
-        boolean connected = befriend(userId, inviter.getId());
-        return new InviteAcceptResponse(new FriendProfileResponse(inviter.getId(), inviter.getNickname()), !connected);
+        return inviter;
     }
 
     /** 내 초대로 가입했고 내가 아직 확인하지 않은 친구들. */
