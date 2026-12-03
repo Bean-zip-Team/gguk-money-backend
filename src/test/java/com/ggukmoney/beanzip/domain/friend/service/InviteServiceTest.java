@@ -167,20 +167,16 @@ class InviteServiceTest {
     }
 
     @Test
-    void anExistingMemberOnlyBecomesAFriendAndTheInviterIsToldOnce() {
+    void anExistingMemberIsNotConnectedJustByLoggingInWithACode() {
         AppUser inviter = user();
         UUID member = UUID.randomUUID();
         enabledWithReward(10);
         when(inviteCodes.findInviter("K7P2QX9A")).thenReturn(Optional.of(inviter));
-        when(friendships.connect(member, inviter.getId(), Friendship.Source.INVITE_LINK))
-                .thenReturn(true).thenReturn(false);
 
         assertThat(service.linkOnLogin(member, false, "K7P2QX9A", UUID.randomUUID().toString())).isEmpty();
-        assertThat(service.linkOnLogin(member, false, "K7P2QX9A", UUID.randomUUID().toString())).isEmpty();
 
-        // No reward and no success row; the pending visit stays pending. Already friends: no second push.
-        verify(friendNotifications, times(1)).enqueue(inviter.getId(), NotificationType.FRIEND_INVITE_SUCCESS);
-        verifyNoInteractions(invites, wallets, userRewardLock);
+        // The app asks first (preview, then accept), so a login alone writes nothing and pushes nothing.
+        verifyNoInteractions(invites, friendships, wallets, userRewardLock, friendNotifications);
     }
 
     @Test
@@ -191,7 +187,7 @@ class InviteServiceTest {
         when(inviteCodes.findInviter("MYOWNCOD")).thenReturn(Optional.of(self));
 
         assertThat(service.linkOnLogin(UUID.randomUUID(), true, "ZZZZZZZZ", null)).as("unknown code").isEmpty();
-        assertThat(service.linkOnLogin(self.getId(), false, "MYOWNCOD", null)).as("my own code").isEmpty();
+        assertThat(service.linkOnLogin(self.getId(), true, "MYOWNCOD", null)).as("my own code").isEmpty();
         assertThat(service.linkOnLogin(UUID.randomUUID(), true, null, null)).as("no code").isEmpty();
         assertThat(service.linkOnLogin(UUID.randomUUID(), true, " ", null)).as("blank code").isEmpty();
 
