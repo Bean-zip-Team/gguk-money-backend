@@ -1,6 +1,7 @@
 package com.ggukmoney.beanzip.domain.friend;
 
 import com.ggukmoney.beanzip.domain.auth.client.TossAuthClient;
+import com.ggukmoney.beanzip.domain.auth.service.AuthWithdrawalTransactionService;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteSignupResponse;
 import com.ggukmoney.beanzip.domain.friend.entity.Friendship;
 import com.ggukmoney.beanzip.domain.friend.repository.InviteRepository;
@@ -55,11 +56,37 @@ class FriendInviteIntegrationTest extends FriendIntegrationTestSupport {
     private InviteService inviteService;
     @Autowired
     private MissionDefinitionCatalog missionCatalog;
+    @Autowired
+    private AuthWithdrawalTransactionService withdrawals;
 
     @MockitoBean
     private TossAuthClient tossAuthClient;
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Test
+    void withdrawingDeletesTheirFriendshipsAndLoggingInAgainDoesNotBringThemBack() {
+        UUID me = signUp("김민지");
+        String leaverKey = "toss-" + UUID.randomUUID();
+        UUID leaver = logins.loginWithTossUser(leaverKey, "탈퇴할친구", null, null).userId();
+        UUID other = signUp("이지우");
+        befriend(me, leaver);
+        befriend(leaver, other);
+        befriend(me, other);
+
+        withdrawals.complete(leaver, "DIRECT_WITHDRAWAL");
+
+        // The privacy policy promises deletion on withdrawal, so the rows go, not just out of the list.
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM friendship WHERE user_low = ? OR user_high = ?", Long.class, leaver, leaver))
+                .isZero();
+        assertThat(friendships.areFriends(me, other)).as("other people's friendships stay").isTrue();
+
+        UUID back = logins.loginWithTossUser(leaverKey, "탈퇴할친구", null, null).userId();
+        assertThat(back).isEqualTo(leaver);
+        assertThat(friendships.areFriends(me, leaver)).isFalse();
+        assertThat(friendships.areFriends(leaver, other)).isFalse();
+    }
 
     @Test
     void aUserKeepsOneInviteCodeEvenWhenAskedTwiceAtOnce() throws Exception {

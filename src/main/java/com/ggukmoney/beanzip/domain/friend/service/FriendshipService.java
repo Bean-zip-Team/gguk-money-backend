@@ -37,6 +37,17 @@ public class FriendshipService {
                 && friendships.existsByUserLowAndUserHigh(low(userId, otherUserId), high(userId, otherUserId));
     }
 
+    /**
+     * 탈퇴한 사람의 친구 관계를 모두 지운다. 개인정보처리방침이 탈퇴하면 바로 파기한다고 약속해서다
+     * (12/01 기획 확인). 다시 로그인해도 친구는 돌아오지 않는다. 응원·초대 기록은 보상의 근거라 남긴다.
+     *
+     * @return 지운 관계 수
+     */
+    @Transactional
+    public int disconnectAll(UUID userId) {
+        return friendships.deleteAllOf(userId);
+    }
+
     // 소문자 16진수 문자열의 사전 순서는 PostgreSQL 의 uuid 비교(바이트 순서)와 같다.
     static UUID low(UUID a, UUID b) {
         return a.toString().compareTo(b.toString()) <= 0 ? a : b;
