@@ -42,7 +42,8 @@ public class FriendPolicyConfig {
             KEY_INVITE_REWARD, "10",
             KEY_CHEER_DAILY_LIMIT, "10",
             KEY_CHEER_RECEIVE_REWARD, "3",
-            KEY_CHEER_RECEIVE_DAILY_CAP, "30",
+            // 30개는 뽑기 6번이라 커서 15개로 시작하고 지표를 보며 올린다 (12/01 기획 확인).
+            KEY_CHEER_RECEIVE_DAILY_CAP, "15",
             KEY_CHEER_SEND_FIRST_REWARD, "1",
             KEY_CHEER_CLAP_THRESHOLD, "1000",
             KEY_CHEER_GIFT_LAPSED_DAYS, "3"
@@ -61,7 +62,7 @@ public class FriendPolicyConfig {
             KEY_INVITE_REWARD, new IntRange(0, 100),
             KEY_CHEER_DAILY_LIMIT, new IntRange(0, 100),
             KEY_CHEER_RECEIVE_REWARD, new IntRange(0, 30),
-            KEY_CHEER_RECEIVE_DAILY_CAP, new IntRange(0, 300),
+            KEY_CHEER_RECEIVE_DAILY_CAP, new IntRange(0, 150),
             KEY_CHEER_SEND_FIRST_REWARD, new IntRange(0, 10),
             KEY_CHEER_CLAP_THRESHOLD, new IntRange(1, Integer.MAX_VALUE),
             KEY_CHEER_GIFT_LAPSED_DAYS, new IntRange(1, 365)

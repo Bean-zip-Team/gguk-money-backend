@@ -3,6 +3,7 @@ package com.ggukmoney.beanzip.domain.friend.service;
 import com.ggukmoney.beanzip.domain.friend.dto.response.FriendProfileResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteAcceptResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteAckResponse;
+import com.ggukmoney.beanzip.domain.friend.dto.response.InvitePreviewResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteSignupResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteSuccessListResponse;
 import com.ggukmoney.beanzip.domain.friend.entity.Friendship;
@@ -166,20 +167,16 @@ class InviteServiceTest {
     }
 
     @Test
-    void anExistingMemberOnlyBecomesAFriendAndTheInviterIsToldOnce() {
+    void anExistingMemberIsNotConnectedJustByLoggingInWithACode() {
         AppUser inviter = user();
         UUID member = UUID.randomUUID();
         enabledWithReward(10);
         when(inviteCodes.findInviter("K7P2QX9A")).thenReturn(Optional.of(inviter));
-        when(friendships.connect(member, inviter.getId(), Friendship.Source.INVITE_LINK))
-                .thenReturn(true).thenReturn(false);
 
         assertThat(service.linkOnLogin(member, false, "K7P2QX9A", UUID.randomUUID().toString())).isEmpty();
-        assertThat(service.linkOnLogin(member, false, "K7P2QX9A", UUID.randomUUID().toString())).isEmpty();
 
-        // No reward and no success row; the pending visit stays pending. Already friends: no second push.
-        verify(friendNotifications, times(1)).enqueue(inviter.getId(), NotificationType.FRIEND_INVITE_SUCCESS);
-        verifyNoInteractions(invites, wallets, userRewardLock);
+        // The app asks first (preview, then accept), so a login alone writes nothing and pushes nothing.
+        verifyNoInteractions(invites, friendships, wallets, userRewardLock, friendNotifications);
     }
 
     @Test
@@ -190,7 +187,7 @@ class InviteServiceTest {
         when(inviteCodes.findInviter("MYOWNCOD")).thenReturn(Optional.of(self));
 
         assertThat(service.linkOnLogin(UUID.randomUUID(), true, "ZZZZZZZZ", null)).as("unknown code").isEmpty();
-        assertThat(service.linkOnLogin(self.getId(), false, "MYOWNCOD", null)).as("my own code").isEmpty();
+        assertThat(service.linkOnLogin(self.getId(), true, "MYOWNCOD", null)).as("my own code").isEmpty();
         assertThat(service.linkOnLogin(UUID.randomUUID(), true, null, null)).as("no code").isEmpty();
         assertThat(service.linkOnLogin(UUID.randomUUID(), true, " ", null)).as("blank code").isEmpty();
 
@@ -255,6 +252,35 @@ class InviteServiceTest {
                 .hasMessage("400 BAD_REQUEST \"INVITE_SELF\"");
 
         verifyNoInteractions(friendships, friendNotifications);
+    }
+
+    @Test
+    void previewShowsTheInviterForTheConfirmModalWithoutChangingAnything() {
+        AppUser inviter = user();
+        UUID member = UUID.randomUUID();
+        when(inviteCodes.findInviter("K7P2QX9A")).thenReturn(Optional.of(inviter));
+        when(friendships.areFriends(member, inviter.getId())).thenReturn(false).thenReturn(true);
+
+        assertThat(service.preview(member, "K7P2QX9A")).isEqualTo(new InvitePreviewResponse(
+                new FriendProfileResponse(inviter.getId(), inviter.getNickname()), false));
+        assertThat(service.preview(member, "K7P2QX9A").alreadyFriends()).isTrue();
+
+        verify(friendships, never()).connect(any(), any(), any());
+        verifyNoInteractions(invites, wallets, userRewardLock, friendNotifications);
+    }
+
+    @Test
+    void previewRefusesAnUnknownOrOwnCodeLikeAccept() {
+        AppUser self = user();
+        when(inviteCodes.findInviter("ZZZZZZZZ")).thenReturn(Optional.empty());
+        when(inviteCodes.findInviter("MYOWNCOD")).thenReturn(Optional.of(self));
+
+        assertThatThrownBy(() -> service.preview(UUID.randomUUID(), "ZZZZZZZZ"))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessage("404 NOT_FOUND \"INVITE_CODE_NOT_FOUND\"");
+        assertThatThrownBy(() -> service.preview(self.getId(), "MYOWNCOD"))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessage("400 BAD_REQUEST \"INVITE_SELF\"");
     }
 
     @Test

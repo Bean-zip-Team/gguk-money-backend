@@ -3,6 +3,7 @@ package com.ggukmoney.beanzip.domain.friend.service;
 import com.ggukmoney.beanzip.domain.friend.dto.response.FriendProfileResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteAcceptResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteAckResponse;
+import com.ggukmoney.beanzip.domain.friend.dto.response.InvitePreviewResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteSignupResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteSuccessListResponse;
 import com.ggukmoney.beanzip.domain.friend.entity.Friendship;
@@ -82,7 +83,9 @@ public class InviteService {
      * <ul>
      *   <li>새로 가입한 사람: 초대 성공. 친구가 되고, 가입한 사람은 조각을 바로 받는다. 초대한 사람의
      *       조각은 초대한 사람이 성공 모달을 볼 때 준다. 초대한 사람이 정지되어 있어도 가입한 사람은 받는다.</li>
-     *   <li>이미 회원인 사람(탈퇴 후 재가입 포함): 보상 없이 친구만 된다.</li>
+     *   <li>이미 회원인 사람(탈퇴 후 재가입 포함): 아무 일도 하지 않는다. 앱이 {@link #preview} 로 확인을 받은 뒤
+     *       {@link #accept} 로 친구가 된다. 링크만 눌러도 모르는 사람과 서로 실명이 보이는 친구가 되지 않게 한다
+     *       (12/01 기획 확인).</li>
      *   <li>없는 코드, 내 코드, 탈퇴한 초대자, 꺼진 기능: 아무 일도 하지 않는다.</li>
      * </ul>
      *
@@ -92,15 +95,11 @@ public class InviteService {
      */
     @Transactional
     public Optional<InviteSignupResponse> linkOnLogin(UUID userId, boolean newUser, String inviteCode, String rawVisitKey) {
-        if (!StringUtils.hasText(inviteCode) || !policy.friendsEnabled()) {
+        if (!newUser || !StringUtils.hasText(inviteCode) || !policy.friendsEnabled()) {
             return Optional.empty();
         }
         AppUser inviter = inviteCodes.findInviter(inviteCode).orElse(null);
         if (inviter == null || inviter.getId().equals(userId)) {
-            return Optional.empty();
-        }
-        if (!newUser) {
-            befriend(userId, inviter.getId());
             return Optional.empty();
         }
 
@@ -136,7 +135,7 @@ public class InviteService {
     }
 
     /**
-     * 이미 회원인 사람이 초대 링크로 들어왔다. 보상 없이 친구만 맺는다.
+     * 이미 회원인 사람이 확인 모달에서 수락했다({@link #accept}). 보상 없이 친구만 맺는다.
      *
      * @return 새로 친구가 됐으면 true. 이때만 초대한 사람에게 '친구 연결' 푸시가 간다
      */
@@ -149,19 +148,37 @@ public class InviteService {
     }
 
     /**
-     * 로그인된 회원이 초대 링크로 들어왔다. 보상 없이 친구만 맺는다.
+     * 이미 회원인 사람이 초대 링크로 들어왔을 때 확인 모달에 띄울 초대한 사람. 아무것도 바꾸지 않는다.
+     *
+     * <p>모달에 "○○님과 친구가 될까요?"를 쓰려면 아직 친구가 아니어도 이름을 보여 줘야 한다.
+     */
+    @Transactional(readOnly = true)
+    public InvitePreviewResponse preview(UUID userId, String inviteCode) {
+        AppUser inviter = requireInviter(userId, inviteCode);
+        return new InvitePreviewResponse(
+                new FriendProfileResponse(inviter.getId(), inviter.getNickname()),
+                friendships.areFriends(userId, inviter.getId()));
+    }
+
+    /**
+     * 이미 회원인 사람이 확인 모달에서 친구 되기를 눌렀다. 보상 없이 친구만 맺는다.
      *
      * <p>앱은 성공하거나 아래 두 오류를 받으면 보관한 초대 코드를 지운다.
      */
     @Transactional
     public InviteAcceptResponse accept(UUID userId, String inviteCode) {
+        AppUser inviter = requireInviter(userId, inviteCode);
+        boolean connected = befriend(userId, inviter.getId());
+        return new InviteAcceptResponse(new FriendProfileResponse(inviter.getId(), inviter.getNickname()), !connected);
+    }
+
+    private AppUser requireInviter(UUID userId, String inviteCode) {
         AppUser inviter = inviteCodes.findInviter(inviteCode)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "INVITE_CODE_NOT_FOUND"));
         if (inviter.getId().equals(userId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVITE_SELF");
         }
-        boolean connected = befriend(userId, inviter.getId());
-        return new InviteAcceptResponse(new FriendProfileResponse(inviter.getId(), inviter.getNickname()), !connected);
+        return inviter;
     }
 
     /** 내 초대로 가입했고 내가 아직 확인하지 않은 친구들. */

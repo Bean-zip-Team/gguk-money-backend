@@ -1,5 +1,6 @@
 package com.ggukmoney.beanzip.domain.user.service;
 
+import com.ggukmoney.beanzip.domain.friend.service.FriendshipService;
 import com.ggukmoney.beanzip.domain.keycap.dto.response.EquippedKeycapResponse;
 import com.ggukmoney.beanzip.domain.keycap.service.KeycapService;
 import com.ggukmoney.beanzip.domain.point.service.PointAccountService;
@@ -30,6 +31,7 @@ public class UserService {
     private final KeycapService keycapService;
     private final MemberMapper memberMapper;
     private final RankingEligibilityChangeService rankingEligibilityChangeService;
+    private final FriendshipService friendshipService;
 
     @Transactional
     public AppUser createActive(String nickname, String profileImageUrl, String signupReferrer) {
@@ -76,6 +78,7 @@ public class UserService {
         user.withdraw();
         AppUser saved = appUserRepository.save(user);
         rankingEligibilityChangeService.publishAllTimeEligibilityChanged(saved);
+        friendshipService.disconnectAll(saved.getId());
         return saved;
     }
 
