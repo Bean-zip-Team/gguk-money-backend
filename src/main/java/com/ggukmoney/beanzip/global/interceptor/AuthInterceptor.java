@@ -122,8 +122,12 @@ public class AuthInterceptor implements HandlerInterceptor {
                 && ("/api/guests".equals(path)
                 || "/api/auth/refresh".equals(path)
                 || "/api/auth/toss/login".equals(path)
+                // 알파 테스트 로그인. 컨트롤러가 alpha 프로필에서만 떠서 운영에서는 404 다.
+                || "/api/auth/alpha-test/login".equals(path)
                 || "/api/auth/toss/unlink-webhook".equals(path)
-                || "/api/onboarding/keycap-boxes/open".equals(path));
+                || "/api/onboarding/keycap-boxes/open".equals(path)
+                // 초대 링크로 처음 들어온 사람은 아직 계정이 없다 (BEA-390).
+                || "/api/invites/visits".equals(path));
     }
 
     private String resolveAccessToken(HttpServletRequest request) {

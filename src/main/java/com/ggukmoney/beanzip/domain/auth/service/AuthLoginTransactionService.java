@@ -5,8 +5,6 @@ import com.ggukmoney.beanzip.domain.auth.repository.AuthIdentityRepository;
 import com.ggukmoney.beanzip.domain.keycap.service.KeycapBoxAccountService;
 import com.ggukmoney.beanzip.domain.onboarding.service.OnboardingRewardClaimService;
 import com.ggukmoney.beanzip.domain.point.service.PointAccountService;
-import com.ggukmoney.beanzip.domain.tap.entity.UserTapDaily;
-import com.ggukmoney.beanzip.domain.tap.service.UserTapDailyService;
 import com.ggukmoney.beanzip.domain.tap.service.UserTapProgressService;
 import com.ggukmoney.beanzip.domain.tap.service.UserTapSessionService;
 import com.ggukmoney.beanzip.domain.user.entity.AppUser;
@@ -17,8 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -32,12 +28,10 @@ public class AuthLoginTransactionService {
     private final KeycapBoxAccountService keycapBoxAccountService;
     private final UserTapProgressService userTapProgressService;
     private final UserTapSessionService userTapSessionService;
-    private final UserTapDailyService userTapDailyService;
     private final TapPolicyConfig tapPolicyConfig;
     private final OnboardingRewardClaimService onboardingRewardClaimService;
     private final TossLoginConsentHistoryService tossLoginConsentHistoryService;
     private final Clock clock;
-    private final ZoneId businessZoneId;
 
     @Transactional
     public LoginTransactionResult loginWithTossUser(
@@ -80,13 +74,9 @@ public class AuthLoginTransactionService {
             keycapBoxAccountService.createFor(user);
             userTapProgressService.createFor(user, tapPolicyConfig);
             userTapSessionService.createFor(user, clock.instant(), tapPolicyConfig);
-            int onboardingTapCount = onboardingAttemptId == null
-                    ? 0
-                    : onboardingRewardClaimService.claimForNewUser(user, onboardingAttemptId);
-            boolean onboardingRewardApplied = onboardingTapCount > 0;
-            if (onboardingRewardApplied) {
-                seedTodayTapCountFromOnboarding(user, onboardingTapCount);
-            }
+            // 온보딩 보상(키캡·포인트)만 준다. 온보딩에서 누른 탭은 오늘 탭 수에 넣지 않는다.
+            boolean onboardingRewardApplied = onboardingAttemptId != null
+                    && onboardingRewardClaimService.claimForNewUser(user, onboardingAttemptId) > 0;
             tossLoginConsentHistoryService.recordAgreements(user.getId(), agreedTerms, "LOGIN");
             return new LoginTransactionResult(user.getId(), true, onboardingRewardApplied);
         }
@@ -104,14 +94,6 @@ public class AuthLoginTransactionService {
         );
         tossLoginConsentHistoryService.recordAgreements(loggedInUser.getId(), agreedTerms, "LOGIN");
         return new LoginTransactionResult(loggedInUser.getId(), false, onboardingRewardApplied);
-    }
-
-    private void seedTodayTapCountFromOnboarding(AppUser user, int onboardingTapCount) {
-        LocalDate today = LocalDate.ofInstant(clock.instant(), businessZoneId);
-        UserTapDaily daily = userTapDailyService.getOrCreate(user, today);
-        daily.addValidTaps(onboardingTapCount);
-        daily.addTotalValidTaps(onboardingTapCount);
-        userTapDailyService.save(daily);
     }
 
     public record LoginTransactionResult(

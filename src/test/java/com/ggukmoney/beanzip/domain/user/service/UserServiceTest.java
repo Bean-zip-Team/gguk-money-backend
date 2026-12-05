@@ -1,5 +1,6 @@
 package com.ggukmoney.beanzip.domain.user.service;
 
+import com.ggukmoney.beanzip.domain.friend.service.FriendshipService;
 import com.ggukmoney.beanzip.domain.keycap.dto.response.EquippedKeycapResponse;
 import com.ggukmoney.beanzip.domain.keycap.service.KeycapService;
 import com.ggukmoney.beanzip.domain.point.service.PointAccountService;
@@ -33,12 +34,14 @@ class UserServiceTest {
     private final KeycapService keycapService = mock(KeycapService.class);
     private final RankingEligibilityChangeService rankingEligibilityChangeService = mock(RankingEligibilityChangeService.class);
     private final MemberMapper memberMapper = Mappers.getMapper(MemberMapper.class);
+    private final FriendshipService friendshipService = mock(FriendshipService.class);
     private final UserService userService = new UserService(
             appUserRepository,
             pointAccountService,
             keycapService,
             memberMapper,
-            rankingEligibilityChangeService
+            rankingEligibilityChangeService,
+            friendshipService
     );
 
     @Test
@@ -185,7 +188,7 @@ class UserServiceTest {
     }
 
     @Test
-    void withdrawPublishesRankingEligibilityChange() {
+    void withdrawPublishesRankingEligibilityChangeAndDeletesFriendships() {
         UUID userId = UUID.randomUUID();
         AppUser user = user(userId, "Bean", null);
         when(appUserRepository.save(user)).thenReturn(user);
@@ -194,6 +197,7 @@ class UserServiceTest {
 
         assertThat(withdrawn.isWithdrawn()).isTrue();
         verify(rankingEligibilityChangeService).publishAllTimeEligibilityChanged(user);
+        verify(friendshipService).disconnectAll(userId);
     }
 
     @Test
