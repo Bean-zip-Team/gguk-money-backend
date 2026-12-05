@@ -87,7 +87,10 @@ public class FriendQueryService {
         );
     }
 
-    /** 탈퇴한 친구는 관계를 지우지 않고 여기서만 뺀다. 재가입하면 다시 보인다. 정지된 친구는 보인다. */
+    /**
+     * 탈퇴하면 관계를 지우지만, 그 처리가 생기기 전에 탈퇴한 친구의 행이 남아 있을 수 있어 여기서도 뺀다.
+     * 정지된 친구는 보인다.
+     */
     private List<AppUser> visibleFriends(UUID userId) {
         List<UUID> friendIds = friendships.findFriendIds(userId);
         if (friendIds.isEmpty()) {
