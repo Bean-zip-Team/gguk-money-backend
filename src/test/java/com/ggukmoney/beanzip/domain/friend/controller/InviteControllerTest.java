@@ -4,6 +4,7 @@ import com.ggukmoney.beanzip.domain.auth.service.AuthService;
 import com.ggukmoney.beanzip.domain.friend.dto.response.FriendProfileResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteAcceptResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteAckResponse;
+import com.ggukmoney.beanzip.domain.friend.dto.response.InvitePreviewResponse;
 import com.ggukmoney.beanzip.domain.friend.dto.response.InviteSuccessListResponse;
 import com.ggukmoney.beanzip.domain.friend.service.FriendAccess;
 import com.ggukmoney.beanzip.domain.friend.service.InviteCodeService;
@@ -138,6 +139,22 @@ class InviteControllerTest {
     }
 
     @Test
+    void showsTheInviterForTheConfirmModal() throws Exception {
+        UUID userId = FriendControllerTestSupport.authenticate(authService);
+        UUID inviterId = UUID.fromString("11111111-1111-1111-1111-111111111111");
+        when(friendPolicy.friendsEnabled()).thenReturn(true);
+        when(inviteService.preview(userId, "K7P2QX9A"))
+                .thenReturn(new InvitePreviewResponse(new FriendProfileResponse(inviterId, "김민지"), false));
+
+        mockMvc.perform(authorized(get("/api/invites/K7P2QX9A")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.inviter.userId").value(inviterId.toString()))
+                .andExpect(jsonPath("$.data.inviter.name").value("김민지"))
+                .andExpect(jsonPath("$.data.alreadyFriends").value(false));
+        verify(inviteService, never()).accept(any(), any());
+    }
+
+    @Test
     void anUnknownInviteCodeIsNotFound() throws Exception {
         UUID userId = FriendControllerTestSupport.authenticate(authService);
         when(friendPolicy.friendsEnabled()).thenReturn(true);
@@ -197,7 +214,7 @@ class InviteControllerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"POST, /api/invites/accept", "GET, /api/invites/success/unread", "POST, /api/invites/success/ack"})
+    @CsvSource({"GET, /api/invites/K7P2QX9A", "POST, /api/invites/accept", "GET, /api/invites/success/unread", "POST, /api/invites/success/ack"})
     void memberInviteApisNeedLoginAndTheFeatureSwitch(String method, String path) throws Exception {
         String body = path.endsWith("accept") ? "{\"inviteCode\":\"K7P2QX9A\"}" : "{\"inviteIds\":[]}";
         mockMvc.perform(request(HttpMethod.valueOf(method), path).contentType(MediaType.APPLICATION_JSON).content(body))

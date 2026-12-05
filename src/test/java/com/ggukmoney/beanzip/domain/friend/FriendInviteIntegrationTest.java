@@ -216,17 +216,30 @@ class FriendInviteIntegrationTest extends FriendIntegrationTestSupport {
     }
 
     @Test
-    void anExistingMemberWhoOpensALinkOnlyBecomesAFriend() throws Exception {
+    void anExistingMemberWhoOpensALinkIsAskedFirstAndThenOnlyBecomesAFriend() throws Exception {
         UUID inviter = signUp("김민지");
         agreeToFriendPushes(inviter);
         String code = inviteCodeService.getOrCreate(inviter);
         UUID member = signUp("이지우");
+        String me = bearer(member);
         int memberBalance = wallets.getAvailableShardBalance(member);
         UUID visitKey = UUID.randomUUID();
         visit(code, visitKey);
 
+        // Logging in with the code is not enough: real names become visible to each other, so the member is asked.
         assertThat(inviteService.linkOnLogin(member, false, code, visitKey.toString())).isEmpty();
-        assertThat(inviteService.linkOnLogin(member, false, code, visitKey.toString())).isEmpty();
+        assertThat(friendships.areFriends(inviter, member)).isFalse();
+        mockMvc.perform(get("/api/invites/" + code).header(HttpHeaders.AUTHORIZATION, me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.inviter.userId").value(inviter.toString()))
+                .andExpect(jsonPath("$.data.inviter.name").value("김민지"))
+                .andExpect(jsonPath("$.data.alreadyFriends").value(false));
+        assertThat(friendships.areFriends(inviter, member)).as("looking does not connect").isFalse();
+
+        accept(me, code).andExpect(status().isOk());
+        accept(me, code).andExpect(status().isOk()).andExpect(jsonPath("$.data.alreadyFriends").value(true));
+        mockMvc.perform(get("/api/invites/" + code).header(HttpHeaders.AUTHORIZATION, me))
+                .andExpect(jsonPath("$.data.alreadyFriends").value(true));
 
         assertThat(friendships.areFriends(inviter, member)).isTrue();
         assertThat(wallets.getAvailableShardBalance(member)).isEqualTo(memberBalance);
@@ -236,7 +249,7 @@ class FriendInviteIntegrationTest extends FriendIntegrationTestSupport {
                 .isZero();
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM notification_delivery WHERE user_id = ?", Long.class, inviter))
-                .as("one 'friend connected' push, not one per login").isEqualTo(1);
+                .as("one 'friend connected' push, not one per accept").isEqualTo(1);
     }
 
     @Test
